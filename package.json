@@ -1,0 +1,308 @@
+{
+  "name": "codenexus-vsc",
+  "displayName": "Code Nexus",
+  "description": "Manage Reviactyl hosting servers, files, and power actions directly from Visual Studio Code.",
+  "publisher": "code-nexus",
+  "icon": "media/icon.png",
+  "author": {
+    "name": "Code Nexus"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aymenelouadi/codenexus-for-vscode.git"
+  },
+  "homepage": "https://github.com/aymenelouadi/codenexus-for-vscode#readme",
+  "bugs": {
+    "url": "https://github.com/aymenelouadi/codenexus-for-vscode/issues"
+  },
+  "license": "AGPL-3.0-only",
+  "extensionKind": [
+    "workspace"
+  ],
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.140.0"
+  },
+  "categories": [
+    "Other"
+  ],
+	"keywords": [
+		"codenexus",
+		"code-nexus",
+		"reviactyl",
+		"game-panel",
+		"server-manager"
+	],
+  "qna": false,
+  "activationEvents": [
+    "onFileSystem:codenexus"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "codenexus-vsc.editConfig",
+        "title": "Edit Extension Config File",
+        "category": "Code Nexus"
+      },
+      {
+        "command": "codenexus-vsc.removePanel",
+        "title": "Remove Panel",
+        "category": "Code Nexus"
+      },
+      {
+        "command": "codenexus-vsc.openPanelServer",
+        "title": "Open Code Nexus Server",
+        "category": "Code Nexus"
+      },
+      {
+        "command": "codenexus-vsc.init",
+        "title": "Add Code Nexus panel",
+        "shortTitle": "Add Panel",
+        "category": "Code Nexus"
+      },
+      {
+        "command": "codenexus-vsc.reset",
+        "title": "Reset workspace config",
+        "shortTitle": "Reset",
+        "category": "Code Nexus"
+      },
+      {
+        "command": "codenexus-vsc.refresh",
+        "title": "Refresh server files",
+        "shortTitle": "Refresh",
+        "category": "Code Nexus"
+      },
+      {
+        "command": "codenexus-vsc.switchServer",
+        "title": "Switch server",
+        "category": "Code Nexus"
+      },
+      {
+        "command": "codenexus-vsc.powerStart",
+        "title": "Start server",
+        "category": "Code Nexus",
+        "icon": "$(play)"
+      },
+      {
+        "command": "codenexus-vsc.powerStop",
+        "title": "Stop server",
+        "category": "Code Nexus",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "codenexus-vsc.powerRestart",
+        "title": "Restart server",
+        "category": "Code Nexus",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "codenexus-vsc.powerKill",
+        "title": "Kill server",
+        "category": "Code Nexus",
+        "icon": "$(circle-slash)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "codenexus",
+          "title": "Code Nexus",
+          "icon": "./media/codenexus.svg"
+        }
+      ]
+    },
+    "views": {
+      "codenexus": [
+        {
+          "id": "codenexus.panels",
+          "name": "Code Nexus",
+          "icon": "./media/codenexus.svg"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "codenexus-vsc.init",
+          "when": "view == codenexus.panels",
+          "group": "navigation@1"
+        },
+        {
+          "command": "codenexus-vsc.refresh",
+          "when": "view == codenexus.panels",
+          "group": "navigation@2"
+        },
+        {
+          "command": "codenexus-vsc.editConfig",
+          "when": "view == codenexus.panels",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "codenexus-vsc.removePanel",
+          "when": "view == codenexus.panels && viewItem == codenexusPanel",
+          "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "codenexus-vsc.editConfig"
+        },
+        {
+          "command": "codenexus-vsc.init"
+        },
+        {
+          "command": "codenexus-vsc.reset",
+          "when": "workbenchState == workspace"
+        },
+        {
+          "command": "codenexus-vsc.refresh",
+          "when": "workbenchState == workspace"
+        },
+        {
+          "command": "codenexus-vsc.switchServer"
+        },
+        {
+          "command": "codenexus-vsc.powerStart"
+        },
+        {
+          "command": "codenexus-vsc.powerStop"
+        },
+        {
+          "command": "codenexus-vsc.powerRestart"
+        },
+        {
+          "command": "codenexus-vsc.powerKill"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "codenexus-vsc.powerStart",
+          "when": "resourceScheme == codenexus",
+          "group": "navigation@1"
+        },
+        {
+          "command": "codenexus-vsc.powerStop",
+          "when": "resourceScheme == codenexus",
+          "group": "navigation@2"
+        },
+        {
+          "command": "codenexus-vsc.powerRestart",
+          "when": "resourceScheme == codenexus",
+          "group": "navigation@3"
+        },
+        {
+          "command": "codenexus-vsc.powerKill",
+          "when": "resourceScheme == codenexus",
+          "group": "navigation@4"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "explorer",
+        "contents": "Open a Code Nexus server folder as a remote workspace.\n[Add Code Nexus panel](command:codenexus-vsc.init)",
+        "when": "workspaceFolderCount == 0"
+      },
+      {
+        "view": "codenexus.panels",
+        "contents": "Add a Code Nexus panel to browse its servers and live status.\n[Add Panel](command:codenexus-vsc.init)  [Edit Extension Config File](command:codenexus-vsc.editConfig)"
+      }
+    ],
+    "configuration": {
+      "title": "Code Nexus file system",
+      "properties": {
+        "codenexus-vsc.panelUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Code Nexus panel URL to connect to.",
+          "format": "uri"
+        },
+        "codenexus-vsc.panels": {
+          "type": "array",
+          "default": [],
+          "description": "Configured Code Nexus panels. API keys are stored separately in VS Code SecretStorage.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "panelUrl": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "panelUrl"
+            ]
+          }
+        },
+        "codenexus-vsc.activePanelId": {
+          "type": "string",
+          "default": "",
+          "description": "ID of the active named panel."
+        },
+        "codenexus-vsc.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Legacy API key setting; existing values are migrated to VS Code SecretStorage.",
+          "deprecationMessage": "API keys are now stored securely in VS Code SecretStorage.",
+          "minLength": 48,
+          "maxLength": 48,
+          "pattern": "^rtlc_[a-zA-Z0-9]{43}$",
+          "patternErrorMessage": "Invalid client API key."
+        },
+        "codenexus-vsc.serverId": {
+          "type": "string",
+          "default": "",
+          "description": "Short server identifier returned by the panel client API.",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[a-z0-9]{8}$",
+          "patternErrorMessage": "Invalid short server identifier."
+        },
+        "codenexus-vsc.proxyUrl": {
+          "type": "string",
+          "default": "",
+          "description": "CORS proxy to use. Leave empty to disable.",
+          "pattern": "^(https?://.+)?$"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "pnpm run package",
+    "compile": "pnpm run check-types && pnpm run lint && node esbuild.js",
+    "watch": "npm-run-all -p watch:*",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "package": "pnpm run check-types && pnpm run lint && node esbuild.js --production",
+    "package:vsix": "pnpm run package && vsce package",
+    "compile-tests": "tsc -p . --noEmit false --outDir out",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "pnpm run compile-tests && node --test out/test/apiClient.test.js out/test/provider.test.js out/test/panelTreeAndConnection.test.js out/test/scopedUri.test.js out/test/extensionAndCommands.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "24.x",
+    "@types/vscode": "^1.140.0",
+    "@vscode/vsce": "^4.1.0",
+    "esbuild": "^0.28.1",
+    "eslint": "^10.5.0",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.61.1"
+  },
+  "overrides": {
+    "diff": "^8.0.4",
+    "serialize-javascript": "^7.0.6"
+  }
+}

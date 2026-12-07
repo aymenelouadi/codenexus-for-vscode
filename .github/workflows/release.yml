@@ -1,0 +1,210 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build, Test, and Package VSIX
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      vsix_file: ${{ steps.package.outputs.vsix_file }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.14.0
+
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Set extension version
+        id: version
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${TAG_NAME#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid stable release tag: $TAG_NAME (expected vMAJOR.MINOR.PATCH)"
+            exit 1
+          fi
+          node - "$VERSION" <<'NODE'
+          const fs = require('fs');
+          const version = process.argv[2];
+          const file = 'package.json';
+          const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+          pkg.version = version;
+          fs.writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`);
+          NODE
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Type check
+        run: pnpm run check-types
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Run unit tests
+        run: pnpm test
+
+      - name: Package VSIX
+        id: package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm run package:vsix
+          VSIX_FILE="codenexus-vsc-${VERSION}.vsix"
+          if [ ! -f "$VSIX_FILE" ]; then
+            echo "Expected VSIX not found: $VSIX_FILE"
+            exit 1
+          fi
+          echo "vsix_file=$VSIX_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Extract changelog
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node - "$VERSION" <<'NODE'
+          const fs = require('fs');
+          const version = process.argv[2];
+          const changelog = fs.readFileSync('CHANGELOG.md', 'utf8');
+          const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const regex = new RegExp(
+            `^##\\s+v?${escaped}\\s*\\r?\\n([\\s\\S]*?)(?=^##\\s+|\\s*$)`,
+            'm'
+          );
+          const match = changelog.match(regex);
+          if (!match || !match[1].trim()) {
+            console.error(`No changelog entry found for ${version}`);
+            process.exit(1);
+          }
+          fs.writeFileSync('release-notes.md', `${match[1].trim()}\n`);
+          NODE
+
+      - name: Upload release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: |
+            ${{ steps.package.outputs.vsix_file }}
+            release-notes.md
+          if-no-files-found: error
+
+  publish-marketplace:
+    name: Publish to VS Code Marketplace (OIDC)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.14.0
+
+      - name: Install dependencies for vsce
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+
+      - name: Guard against duplicate version
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if INFO=$(pnpm exec vsce show "code-nexus.codenexus-vsc" --json 2>/dev/null); then
+            node - "$VERSION" "$INFO" <<'NODE'
+            const version = process.argv[2];
+            const info = JSON.parse(process.argv[3]);
+            const versions = Array.isArray(info.versions) ? info.versions.map(v => v.version) : [];
+            if (versions.includes(version)) {
+              console.error(`Version ${version} is already published on the Marketplace.`);
+              process.exit(1);
+            }
+            NODE
+          else
+            echo "Extension code-nexus.codenexus-vsc not yet listed publicly; proceeding with first publish."
+          fi
+
+      - name: Publish VSIX via OIDC Trusted Publishing
+        env:
+          VSIX_FILE: ${{ needs.build.outputs.vsix_file }}
+        run: pnpm exec vsce publish --oidc -i "$VSIX_FILE"
+
+  github-release:
+    name: Create Draft GitHub Release
+    needs: [build, publish-marketplace]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SOURCE: ${{ needs.build.outputs.vsix_file }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARGET="codenexus-${VERSION}.vsix"
+          mv "$SOURCE" "$TARGET"
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "GitHub release v${VERSION} already exists; skipping creation."
+            exit 0
+          fi
+          gh release create "v${VERSION}" \
+            --draft \
+            --title "v${VERSION}" \
+            --notes-file release-notes.md \
+            "$TARGET"
