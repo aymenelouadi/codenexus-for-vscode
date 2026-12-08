@@ -28,7 +28,7 @@ code --install-extension code-nexus.codenexus-vsc
 
 1. Open the **Code Nexus** view in the Activity Bar (or run **Code Nexus: Add Code Nexus panel** from the Command Palette).
 2. Enter a friendly name for the panel (for example, `Production`).
-3. Enter your Reviactyl panel URL (`http://` or `https://`).
+3. By default, setup connects to `https://panel.codnex.xyz` (or your custom `codenexus-vsc.panelUrl` setting) without prompting. To prompt for a custom URL during setup, set `codenexus-vsc.promptForPanelUrl` to `true` in VS Code Settings.
 4. Paste your panel client API key (`rtlc_...`, 48 characters). The key is stored in VS Code `SecretStorage`.
 5. Select a server from the quick pick to mount it into your workspace.
 
@@ -54,7 +54,8 @@ code --install-extension code-nexus.codenexus-vsc
 |---|---|---|---|
 | `codenexus-vsc.panels` | `array` | `[]` | Saved panel profiles (`id`, `name`, `panelUrl`). API keys are stored in `SecretStorage`. |
 | `codenexus-vsc.activePanelId` | `string` | `""` | ID of the currently active panel profile. |
-| `codenexus-vsc.panelUrl` | `string` | `""` | Active panel URL. |
+| `codenexus-vsc.panelUrl` | `string` | `""` | Custom panel URL. Defaults to `https://panel.codnex.xyz` when empty. |
+| `codenexus-vsc.promptForPanelUrl` | `boolean` | `false` | Prompt for a custom panel URL during panel setup instead of using `codenexus-vsc.panelUrl` or `https://panel.codnex.xyz`. |
 | `codenexus-vsc.serverId` | `string` | `""` | Short 8-character server identifier (`[a-z0-9]{8}`). |
 | `codenexus-vsc.proxyUrl` | `string` | `""` | Optional HTTP/HTTPS CORS proxy prefix. Leave empty to disable. |
 | `codenexus-vsc.apiKey` | `string` *(deprecated)* | `""` | Legacy API key setting; migrated automatically to `SecretStorage`. |

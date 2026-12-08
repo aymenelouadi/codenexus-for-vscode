@@ -19,7 +19,7 @@
   "extensionKind": [
     "workspace"
   ],
-  "version": "1.0.0",
+  "version": "1.0.1",
   "engines": {
     "vscode": "^1.140.0"
   },
@@ -217,8 +217,13 @@
         "codenexus-vsc.panelUrl": {
           "type": "string",
           "default": "",
-          "description": "Code Nexus panel URL to connect to.",
+          "description": "Custom Code Nexus panel URL. Leave empty to use https://panel.codnex.xyz.",
           "format": "uri"
+        },
+        "codenexus-vsc.promptForPanelUrl": {
+          "type": "boolean",
+          "default": false,
+          "description": "Prompt for a custom panel URL during Add Code Nexus panel setup instead of using codenexus-vsc.panelUrl or https://panel.codnex.xyz."
         },
         "codenexus-vsc.panels": {
           "type": "array",

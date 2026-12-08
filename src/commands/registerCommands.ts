@@ -9,6 +9,8 @@ import type { PanelTreeProvider } from "../views/panelTreeProvider";
 
 type ServerQuickPickItem = vscode.QuickPickItem & { readonly server: ServerSummary }
 
+export const DEFAULT_PANEL_URL = "https://panel.codnex.xyz";
+
 const isValidApiKey = (value: string): boolean => /^rtlc_[a-zA-Z0-9]{43}$/.test(value);
 
 const validatePanelUrl = (value: string): string | undefined => {
@@ -75,25 +77,42 @@ export const registerCommands = (
 		}
 		setupInProgress = true;
 		try {
-			log("Showing panel URL input");
+			const config = vscode.workspace.getConfiguration("codenexus-vsc");
+			const promptForPanelUrl = config.get<boolean>("promptForPanelUrl", false);
+			const configuredPanelUrl = config.get<string>("panelUrl")?.trim() ?? "";
+			const totalSteps = promptForPanelUrl ? 3 : 2;
+
+			log("Showing panel name input");
 			const panelName = await vscode.window.showInputBox({
-				title: "Add Code Nexus panel (1/3)", prompt: "Name this panel", placeHolder: "Production", ignoreFocusOut: true
+				title: `Add Code Nexus panel (1/${totalSteps})`, prompt: "Name this panel", placeHolder: "Production", ignoreFocusOut: true
 			});
 			if (!panelName?.trim()) {return;}
-			const panelUrlValue = await vscode.window.showInputBox({
-				title: "Add Code Nexus panel (2/3)",
-				prompt: "Enter the Code Nexus panel URL",
-				placeHolder: "https://panel.example.com",
-				value: vscode.workspace.getConfiguration("codenexus-vsc").get<string>("panelUrl"),
-				ignoreFocusOut: true,
-				validateInput: validatePanelUrl
-			});
-			if (!panelUrlValue) {return;}
+
+			const initialPanelUrl = configuredPanelUrl || DEFAULT_PANEL_URL;
+			let panelUrlValue: string | undefined = initialPanelUrl;
+			if (promptForPanelUrl) {
+				log("Showing panel URL input");
+				panelUrlValue = await vscode.window.showInputBox({
+					title: "Add Code Nexus panel (2/3)",
+					prompt: "Enter the Code Nexus panel URL",
+					placeHolder: DEFAULT_PANEL_URL,
+					value: initialPanelUrl,
+					ignoreFocusOut: true,
+					validateInput: validatePanelUrl
+				});
+				if (!panelUrlValue) {return;}
+			} else {
+				const urlError = validatePanelUrl(panelUrlValue);
+				if (urlError) {
+					vscode.window.showErrorMessage("Code Nexus setup failed: " + urlError);
+					return;
+				}
+			}
 
 			const parsedPanelUrl = new URL(panelUrlValue.trim());
 			log("Showing API key input");
 			const apiKey = await vscode.window.showInputBox({
-				title: "Add Code Nexus panel (3/3)",
+				title: `Add Code Nexus panel (${totalSteps}/${totalSteps})`,
 				prompt: "Enter your panel client API key",
 				placeHolder: "rtlc_…",
 				ignoreFocusOut: true,
@@ -102,7 +121,6 @@ export const registerCommands = (
 			});
 			if (!apiKey) {return;}
 
-			const config = vscode.workspace.getConfiguration("codenexus-vsc");
 			const client = new ReviactylApiClient({
 				panelUrl: parsedPanelUrl.origin,
 				apiKey,

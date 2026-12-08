@@ -455,7 +455,6 @@ test("codenexus-vsc.init validates inputs, handles cancellation, prevents concur
 	// 3. Invalid API response / empty servers / network error resets setupInProgress
 	hostState.inputBoxQueue.push(
 		() => "Prod",
-		() => "https://panel.example.test",
 		() => validKey
 	);
 	await withMockFetch(async () => new Response(JSON.stringify({ invalid: true }), { status: 200 }), async () => {
@@ -467,7 +466,6 @@ test("codenexus-vsc.init validates inputs, handles cancellation, prevents concur
 	// 4. Empty server list informs user and aborts cleanly
 	hostState.inputBoxQueue.push(
 		() => "Prod",
-		() => "https://panel.example.test",
 		() => validKey
 	);
 	await withMockFetch(async () => new Response(JSON.stringify({ data: [] }), { status: 200 }), async () => {
@@ -475,18 +473,18 @@ test("codenexus-vsc.init validates inputs, handles cancellation, prevents concur
 	});
 	assert.ok(hostState.infoMessages.some(msg => msg.includes("no accessible servers")));
 
-	// 5. Full happy path + validator verification
-	let urlValidator!: (v: string) => unknown;
+	// 5. Default happy path (promptForPanelUrl=false): skips URL prompt and uses https://panel.codnex.xyz
 	let keyValidator!: (v: string) => unknown;
+	let requestedHost = "";
 	hostState.inputBoxQueue.push(
 		() => "Prod",
-		opts => { urlValidator = opts!.validateInput as (v: string) => unknown; return "https://panel.example.test/"; },
 		opts => { keyValidator = opts!.validateInput as (v: string) => unknown; return validKey; }
 	);
 	hostState.quickPickQueue.push(items => (items as Array<unknown>)[0]);
 
 	await withMockFetch(async input => {
 		const url = new URL(String(input));
+		requestedHost = url.hostname;
 		if (url.pathname === "/api/client/") {
 			return new Response(JSON.stringify({
 				data: [{ attributes: { identifier: "abc12345", name: "Survival" } }]
@@ -500,16 +498,66 @@ test("codenexus-vsc.init validates inputs, handles cancellation, prevents concur
 		await initCmd();
 	});
 
-	assert.equal(urlValidator(""), "Enter a panel URL");
-	assert.equal(urlValidator("ftp://example.com"), "Use an HTTP or HTTPS URL");
-	assert.equal(urlValidator("https://panel.example.test"), undefined);
+	assert.equal(requestedHost, "panel.codnex.xyz");
 	assert.equal(keyValidator("bad"), "Enter a valid panel client API key");
 	assert.equal(keyValidator(validKey), undefined);
 
 	const panels = hostState.config.panels as Array<{ id: string; panelUrl: string }>;
 	assert.equal(panels.length, 1);
+	assert.equal(panels[0].panelUrl, "https://panel.codnex.xyz");
 	assert.equal(hostState.workspaceFolders.length, 1);
 	assert.equal(hostState.workspaceFolders[0].uri.authority, serverUri.encodeServerAuthority(panels[0].id, "abc12345"));
+
+	// 6. Custom panelUrl in settings with promptForPanelUrl=false uses configured URL without prompting
+	hostState.config.panelUrl = "https://custom.example.test/";
+	hostState.inputBoxQueue.push(
+		() => "Custom",
+		() => validKey
+	);
+	hostState.quickPickQueue.push(items => (items as Array<unknown>)[0]);
+	await withMockFetch(async input => {
+		const url = new URL(String(input));
+		requestedHost = url.hostname;
+		if (url.pathname === "/api/client/") {
+			return new Response(JSON.stringify({ data: [{ attributes: { identifier: "def67890", name: "CustomSrv" } }] }), { status: 200 });
+		}
+		return new Response(JSON.stringify({ data: [] }), { status: 200 });
+	}, async () => {
+		await initCmd();
+	});
+	assert.equal(requestedHost, "custom.example.test");
+	assert.equal((hostState.config.panels as Array<{ panelUrl: string }>)[1].panelUrl, "https://custom.example.test");
+
+	// 7. promptForPanelUrl=true prompts for URL with validator and pre-filled value
+	hostState.config.panelUrl = "";
+	hostState.config.promptForPanelUrl = true;
+	let urlValidator!: (v: string) => unknown;
+	let prefilledUrl: string | undefined;
+	hostState.inputBoxQueue.push(
+		() => "SelfHosted",
+		opts => {
+			prefilledUrl = opts!.value;
+			urlValidator = opts!.validateInput as (v: string) => unknown;
+			return "https://selfhosted.example.test/";
+		},
+		() => validKey
+	);
+	hostState.quickPickQueue.push(items => (items as Array<unknown>)[0]);
+	await withMockFetch(async input => {
+		const url = new URL(String(input));
+		requestedHost = url.hostname;
+		if (url.pathname === "/api/client/") {
+			return new Response(JSON.stringify({ data: [{ attributes: { identifier: "ghi11111", name: "SelfSrv" } }] }), { status: 200 });
+		}
+		return new Response(JSON.stringify({ data: [] }), { status: 200 });
+	}, async () => {
+		await initCmd();
+	});
+	assert.equal(prefilledUrl, "https://panel.codnex.xyz");
+	assert.equal(urlValidator(""), "Enter a panel URL");
+	assert.equal(urlValidator("ftp://example.com"), "Use an HTTP or HTTPS URL");
+	assert.equal(urlValidator("https://panel.example.test"), undefined);
+	assert.equal(requestedHost, "selfhosted.example.test");
 
 	disposeContext(subscriptions);
 });
