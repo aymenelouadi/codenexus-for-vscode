@@ -157,19 +157,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if INFO=$(pnpm exec vsce show "code-nexus.codenexus-vsc" --json 2>/dev/null); then
-            node - "$VERSION" "$INFO" <<'NODE'
-            const version = process.argv[2];
-            const info = JSON.parse(process.argv[3]);
+          INFO=$(pnpm exec vsce show "code-nexus.codenexus-vsc" --json 2>/dev/null || true)
+          export INFO
+          node -e '
+            const version = process.env.VERSION;
+            const raw = (process.env.INFO || "").trim();
+            if (!raw || raw === "undefined") {
+              console.log("Extension code-nexus.codenexus-vsc not yet listed publicly; proceeding with first publish.");
+              process.exit(0);
+            }
+            const info = JSON.parse(raw);
             const versions = Array.isArray(info.versions) ? info.versions.map(v => v.version) : [];
             if (versions.includes(version)) {
               console.error(`Version ${version} is already published on the Marketplace.`);
               process.exit(1);
             }
-            NODE
-          else
-            echo "Extension code-nexus.codenexus-vsc not yet listed publicly; proceeding with first publish."
-          fi
+          '
 
       - name: Publish VSIX via OIDC Trusted Publishing
         env:
