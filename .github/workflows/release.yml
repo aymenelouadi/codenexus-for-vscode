@@ -195,6 +195,7 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
           SOURCE: ${{ needs.build.outputs.vsix_file }}
         shell: bash
@@ -202,11 +203,12 @@ jobs:
           set -euo pipefail
           TARGET="codenexus-${VERSION}.vsix"
           mv "$SOURCE" "$TARGET"
-          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+          if gh release view "v${VERSION}" --repo "$REPO" >/dev/null 2>&1; then
             echo "GitHub release v${VERSION} already exists; skipping creation."
             exit 0
           fi
           gh release create "v${VERSION}" \
+            --repo "$REPO" \
             --draft \
             --title "v${VERSION}" \
             --notes-file release-notes.md \
